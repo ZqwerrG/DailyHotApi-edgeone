@@ -10,6 +10,7 @@ node_modules
 dist
 *.local
 .vercel
+.edgeone
 
 # Editor directories and files
 .vscode/*

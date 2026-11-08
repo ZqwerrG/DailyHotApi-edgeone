@@ -1,0 +1,15 @@
+{
+  "nodeVersion": "20.18.0",
+  "installCommand": "npm install --omit=dev",
+  "outputDirectory": "public",
+  "cloudFunctions": {
+    "maxDuration": 30,
+    "externalNodeModules": ["dailyhot-api"]
+  },
+  "rewrites": [
+    {
+      "source": "/favicon.ico",
+      "destination": "/favicon.png"
+    }
+  ]
+}

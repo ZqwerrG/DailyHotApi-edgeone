@@ -1,13 +1,17 @@
 {
-  "name": "dailyhot-api-vercel",
+  "name": "dailyhot-api-edgeone",
   "version": "1.0.0",
   "description": "An Api on Today's Hot list",
   "type": "module",
   "license": "MIT",
   "author": "imsyy",
   "main": "index.js",
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
-    "build": "node index.js",
+    "dev": "node index.js",
+    "build": "node -e \"console.log('No build step required')\"",
     "build:vercel": "vercel"
   },
   "dependencies": {
