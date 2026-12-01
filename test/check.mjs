@@ -22,6 +22,15 @@ const { routes } = await res.json();
 const targets = routes.filter((item) => item.path);
 const offline = routes.filter((item) => !item.path);
 
+// 本机网络到不了的站点用 SKIP 临时排除，避免把网络问题算成接口故障。
+// 例：SKIP=v2ex,nodeseek node test/check.mjs
+const skip = new Set(
+  String(process.env.SKIP || "")
+    .split(",")
+    .map((item) => item.trim())
+    .filter(Boolean),
+);
+
 const check = async (route) => {
   const url = `${base}${route.path}?cache=false`;
   const started = Date.now();
@@ -50,6 +59,10 @@ await Promise.all(
   Array.from({ length: CONCURRENCY }, async () => {
     while (queue.length) {
       const route = queue.shift();
+      if (skip.has(route.name)) {
+        results.push({ name: route.name, status: "skip", cost: 0, reason: "SKIP 指定跳过" });
+        continue;
+      }
       results.push(await check(route));
     }
   }),
@@ -60,6 +73,7 @@ results.sort((a, b) => a.name.localeCompare(b.name));
 const ok = results.filter((r) => r.status === "ok");
 const warn = results.filter((r) => r.status === "warn");
 const fail = results.filter((r) => r.status === "fail");
+const skipped = results.filter((r) => r.status === "skip");
 
 for (const item of ok) {
   console.log(`✅ ${item.name.padEnd(16)} ${String(item.total).padStart(4)} 条  ${item.cost}ms`);
@@ -70,10 +84,15 @@ for (const item of warn) {
 for (const item of fail) {
   console.log(`❌ ${item.name.padEnd(16)} ${item.reason}`);
 }
+for (const item of skipped) {
+  console.log(`⏭️  ${item.name.padEnd(16)} 已跳过：${item.reason}`);
+}
 for (const item of offline) {
   console.log(`⛔ ${item.name.padEnd(16)} 已下线：${item.message || ""}`);
 }
 
-console.log(`\n汇总：通过 ${ok.length} / 警告 ${warn.length} / 失败 ${fail.length} / 下线 ${offline.length}（共 ${routes.length}）`);
+console.log(
+  `\n汇总：通过 ${ok.length} / 警告 ${warn.length} / 失败 ${fail.length} / 跳过 ${skipped.length} / 下线 ${offline.length}（共 ${routes.length}）`,
+);
 
 if (fail.length > 0) process.exitCode = 1;

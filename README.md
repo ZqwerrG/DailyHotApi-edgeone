@@ -97,7 +97,12 @@ npm run dev
 ```bash
 npm test
 node test/check.mjs https://hotapi.287563.xyz
+
+# 本机网络到不了某些站点时，先排除再看，避免把网络问题当成接口故障
+SKIP=v2ex,nodeseek node test/check.mjs
 ```
+
+判定标准：HTTP 200 + `data` 非空 + 每条都有 `title`。默认并发 4，可用 `CONCURRENCY` 调整。
 
 ## ⚙️ Vercel 部署（旧）
 
