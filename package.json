@@ -12,12 +12,14 @@
   "scripts": {
     "dev": "node index.js",
     "build": "node -e \"console.log('No build step required')\"",
+    "test": "node test/check.mjs",
     "build:vercel": "vercel"
   },
   "dependencies": {
     "dailyhot-api": "^2.0.6"
   },
   "devDependencies": {
+    "@hono/node-server": "^1.13.7",
     "@vercel/node": "^3.2.23",
     "vercel": "^34.2.8"
   }
