@@ -26,6 +26,7 @@ cloud-functions/
 ├── _handler.js       # 共享的入口，负责注入环境变量并加载应用
 └── _hotapi/          # 本地覆写的接口（`_` 前缀不会被当成路由暴露）
     ├── app.js        # 请求分发：先走覆写路由，其余交给 dailyhot-api
+    ├── user-agent.js # 按需注入 UA（默认不注入，见 UA 一节）
     ├── utils.js      # 统一 UA 的 fetch、TTL 缓存、时间/热度解析
     ├── devalue.js    # Nuxt 3 payload 解码（虎嗅在用）
     └── routes/       # weibo / zhihu / baidu / huxiu / earthquake
@@ -43,7 +44,7 @@ edgeone.json          # EdgeOne 构建与函数配置
 - `cloudFunctions.externalNodeModules` 保留 `dailyhot-api` 为外部依赖，保证其内部 `routes` 目录和动态导入在运行时可用。
 - 函数内已关闭文件日志，运行日志请查看 EdgeOne Makers 控制台的日志分析。
 - CORS 白名单默认只允许 `https://hot.zghome.top` 跨域读取，可通过环境变量 `ALLOWED_DOMAIN` 覆盖。
-- 可选环境变量：`CACHE_TTL`、`ALLOWED_HOST`、`RSS_MODE`、`UPSTREAM_TIMEOUT`（上游请求超时，默认 15000ms）。
+- 可选环境变量：`CACHE_TTL`、`ALLOWED_HOST`、`RSS_MODE`、`UPSTREAM_TIMEOUT`（上游请求超时，默认 15000ms）、`UA_ROUTES`（需要注入 UA 的路由，默认空）、`UPSTREAM_UA`（注入时用的 UA）。
 
 ## 🩹 上游失效接口的本地修复
 
@@ -59,6 +60,30 @@ edgeone.json          # EdgeOne 构建与函数配置
 | `/coolapk` | 500，上游 403 | 需要设备级签名，云函数出口 IP 被风控 | 暂时下线，`/all` 中标注原因，返回 503 JSON 而非 500 |
 
 另外顺手修了包内一个隐蔽 bug：`config.REQUEST_TIMEOUT` 误读了 `CACHE_TTL` 环境变量，默认只有 6 秒。一旦你设置了 `CACHE_TTL=3600`，上游请求超时会被压到 3.6 秒，`v2ex`、`nodeseek` 这类稍慢的站点必然 500。现在统一在加载上游应用前把超时提到 `UPSTREAM_TIMEOUT`（默认 15000ms）。
+
+## 🧭 User-Agent：按需注入，默认不改
+
+上游包内每条路由都自建 axios 实例且没设 UA，Node 下会发 `axios/1.7.x`，微博、虎嗅这类站点会按 UA 直接拦。但"统一补浏览器 UA"并不总是对的。
+
+对包内 34 条在线路由逐条做了 A/B（同一路由，默认 UA 与浏览器 UA 各请求一次，`cache=false`），结果：
+
+- **没有任何一条路由是"只在浏览器 UA 下可用"**；
+- `jianshu`、`csdn` 恰好相反 —— 浏览器 UA 下 403 / 521，默认 UA 才通。简书实测 3/3 稳定：默认 UA `200`，注入 UA `500`。
+
+所以这里的策略是**默认不注入**：包内路由完全保持上游原样，不发任何多余的头。真正需要 UA 的 5 个接口已经在自己的覆写实现里写死了 UA（见上一节），不依赖全局注入。
+
+保留一个开关，用于以后上游新增路由被 UA 拦截时临时救急：
+
+| 环境变量 | 作用 | 默认值 |
+| --- | --- | --- |
+| `UA_ROUTES` | 需要注入 UA 的路由，逗号分隔；`*` 表示全部 | 空（不注入） |
+| `UPSTREAM_UA` | 注入时使用的 UA；设为 `off` 关闭 | Chrome 131 / Windows |
+
+用法示例：`UA_ROUTES=weibo,huxiu`。
+
+实现上仍然包装 Node 的 `http.request` / `https.request`，但只有进入 `withUserAgent()` 的请求上下文才生效（基于 `AsyncLocalStorage`），不会串到其他并发请求；调用方显式写的 UA 一律不覆盖。**名单为空时连补丁都不打**，出站请求与原生完全一致。
+
+`test/user-agent.mjs` 用本地 HTTP 服务断言这些规则（默认不注入、仅作用域内注入、显式 UA 不被覆盖、名单解析），不依赖外网。
 
 本地启动 API 服务：
 

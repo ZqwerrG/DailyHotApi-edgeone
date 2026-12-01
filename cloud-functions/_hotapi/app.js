@@ -1,5 +1,6 @@
 import { config } from "dailyhot-api/dist/config.js";
 
+import { installUserAgent, resolveRoutes, resolveUserAgent, withUserAgent } from "./user-agent.js";
 import weibo from "./routes/weibo.js";
 import zhihu from "./routes/zhihu.js";
 import baidu from "./routes/baidu.js";
@@ -14,6 +15,18 @@ import earthquake from "./routes/earthquake.js";
  */
 const upstreamTimeout = Number(process.env.UPSTREAM_TIMEOUT) || 15000;
 config.REQUEST_TIMEOUT = upstreamTimeout;
+
+/**
+ * 按需注入上游 UA。默认名单为空 —— 默认 UA 能跑的接口一律不动，
+ * 只有实测被站点按 UA 拦掉的接口才写进 `UA_ROUTES`。
+ * 详见 user-agent.js 顶部说明（简书这类站点注入浏览器 UA 反而会被拦）。
+ */
+export const uaRoutes = resolveRoutes();
+export const userAgent = resolveUserAgent();
+export const userAgentEnabled = installUserAgent(uaRoutes, userAgent);
+
+/** 是否命中需要注入 UA 的路由（`*` 表示全部） */
+const needUserAgent = (name) => uaRoutes.has("*") || uaRoutes.has(name);
 
 const pkgApp = (await import("dailyhot-api/dist/app.js")).default;
 
@@ -161,6 +174,10 @@ async function handle(request) {
   }
 
   // 其余请求（含尾部斜杠、静态资源、首页、404）交给上游应用
+  if (segments.length >= 1 && needUserAgent(segments[0])) {
+    // 仅名单内的路由注入 UA，其余保持上游默认（axios/x.y.z），不做任何修改
+    return withUserAgent(() => pkgApp.fetch(request), userAgent);
+  }
   return pkgApp.fetch(request);
 }
 

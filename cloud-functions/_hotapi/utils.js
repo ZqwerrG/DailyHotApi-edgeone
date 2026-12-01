@@ -3,11 +3,13 @@
  *
  * 说明：包内置的 axios 实例没有设置 User-Agent，Node 下会退化成 `axios/x.y.z`，
  * 微博、虎嗅、百度等站点会直接按 UA 拦截（403/401/WAF 页面），
- * 所以这里统一用 fetch + 桌面浏览器 UA。
+ * 所以这里统一用 fetch + 桌面浏览器 UA（UA 统一在 user-agent.js 里定义）。
  */
 
-export const UA =
-  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+import { resolveUserAgent, DEFAULT_UA } from "./user-agent.js";
+
+/** 覆盖路由出站请求使用的 UA，可用 UPSTREAM_UA 覆盖，设为 off 时回退到默认值 */
+export const UA = resolveUserAgent() || DEFAULT_UA;
 
 export const TIMEOUT = Number(process.env.OVERRIDE_TIMEOUT) || 10000;
 

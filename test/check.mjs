@@ -8,7 +8,9 @@
  * 判定：HTTP 200 且 data 为非空数组 = 通过；其余记录状态与原因。
  */
 const base = (process.argv[2] || process.env.BASE_URL || "http://127.0.0.1:6688").replace(/\/$/, "");
-const CONCURRENCY = 8;
+// 并发过高会让沙箱/办公网到国内站点的 TLS 连接被重置，出现与接口本身无关的假 500，
+// 默认压到 4，需要更快可以用 CONCURRENCY 环境变量覆盖。
+const CONCURRENCY = Number(process.env.CONCURRENCY) || 4;
 
 const res = await fetch(`${base}/all`);
 if (!res.ok) {

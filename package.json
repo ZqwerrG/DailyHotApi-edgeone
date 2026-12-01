@@ -12,7 +12,7 @@
   "scripts": {
     "dev": "node index.js",
     "build": "node -e \"console.log('No build step required')\"",
-    "test": "node test/check.mjs",
+    "test": "node test/user-agent.mjs && node test/check.mjs",
     "build:vercel": "vercel"
   },
   "dependencies": {
